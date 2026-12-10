@@ -1,6 +1,8 @@
 # A threat hunt is a hypothesis with a query attached, and most hunts are queries looking for a reason to exist
 
-The industry confuses hunting with searching: run a curated SPL or KQL snippet against the last thirty days, find nothing, declare the environment clean. That is not a hunt -- it is a spot check. A hunt begins with a hypothesis about adversary behavior in THIS environment ("if credential dumping happened here, we would see X in source Y"), states what the hypothesis predicts before the query runs, and ends by updating the model -- either the environment is cleaner than feared, or the telemetry is thinner than assumed. Both outcomes are wins; both are uninteresting if the query ran first. This repo holds the queries I actually use across KQL, SPL, and Elastic's ES|QL, organized by the ATT&CK hypothesis they test, with the honest context that decides whether a result is signal.
+Month four of a DNS hunt that had returned null three times running. Then it fired: a burst of queries to a domain registered nine days earlier, from a fleet of servers that had never touched it. Not an intrusion -- a SaaS migration using a freshly registered vendor domain. That single validated false alarm taught the SOC more about their own network than the previous three months of clean results combined.
+
+The industry confuses hunting with searching: run a curated SPL or KQL snippet against the last thirty days, find nothing, declare the environment clean. That is not a hunt -- it is a spot check. A hunt begins with a hypothesis about adversary behavior in THIS environment ("if credential dumping happened here, we would see X in source Y"), states what the hypothesis predicts before the query runs, and ends by updating the model -- either the environment is cleaner than feared, or the telemetry is thinner than assumed. Both outcomes are wins; both are uninteresting if the query ran first. This collection holds the queries I actually use across KQL, SPL, and Elastic's ES|QL, organized by the ATT&CK hypothesis they test, with the honest context that decides whether a result is signal.
 
 ## The hypothesis format: prediction before query
 
@@ -9,33 +11,17 @@ Every query in this collection carries its hypothesis in a fixed shape: behavior
 ```text
 HYPOTHESIS H-041: credential dumping via LSASS access
   behavior:     process requests handle to lsass.exe with 0x1010-class
-```
-```
-        access rights, then writes a dump file
-```
-```
+                access rights, then writes a dump file
   telemetry:    Sysmon EID 10 (ProcessAccess), TargetImage endswith
-```
-```
-        '\lsass.exe', GrantedAccess endswith '1010';
-        secondary: EID 11 *.dmp file create
-```
-```
+                '\lsass.exe', GrantedAccess endswith '1010';
+                secondary: EID 11 *.dmp file create
   precondition: Sysmon config includes process_access tracking on all
-```
-```
-        servers -- verified via agent status report
-```
-```
+                servers -- verified via agent status report
   null-result:  means "no LSASS access events in window"; valid only
-```
-```
-        if precondition check returned coverage > 95%
-```
-```
+                if precondition check returned coverage > 95%
 ```
 
-The second-order meaning of the format is organizational: a hunt with stated preconditions audits telemetry coverage as a side effect, and repeated hunts turn the precondition checks into a continuous coverage monitor. Teams that hunt this way discover their broken agents within weeks of breakage, because a null result from a supposedly-covered source is itself a finding.
+The format has an organizational side effect worth naming: a hunt with stated preconditions audits telemetry coverage as it runs, and repeated hunts turn the precondition checks into a continuous coverage monitor. Teams that hunt this way discover their broken agents within weeks of breakage, because a null result from a supposedly-covered source is itself a finding.
 
 ## The same hypothesis in three languages, with honest differences
 
@@ -48,11 +34,7 @@ DeviceProcessEvents
 | where FileName in~ ("lsass.exe") and ActionType == "OpenProcess"
 | where RequestedAccess endswith "1010" or InitiatingProcessFileName !in~ ("csrss.exe","winlogon.exe","svchost.exe")
 | project Timestamp, DeviceName, InitiatingProcessFileName,
-```
-```
   InitiatingProcessCommandLine, AccountName
-```
-```
 ```
 
 ```spl
@@ -78,7 +60,7 @@ Not all hypotheses pay equally, and the yield ranking is environment-specific. T
 | WMI subscription creation (T1546.003) | Sysmon 19/20/21 | high | near zero legit -- rare event class | low |
 | Share-enumeration bursts (T1135) | 5145 share access | low | admin tooling, vulnerability scans | high |
 
-The WMI row deserves its reputation: event classes 19-21 have almost no legitimate population in most estates, so a hunt there is nearly pure signal -- and the same near-zero-noise event classes are the cheapest possible basis for a permanent detection, which raises the standing question every hunt owes itself: if this hypothesis pays, why is it not a rule yet? A hunt that fires twice becomes a detection or it becomes waste. The second-order economics: hunting is how you learn WHICH detections to build with engineering effort, and running hunts permanently instead of promoting winners is paying lab costs forever for results you could manufacture at home.
+The WMI row deserves its reputation: event classes 19-21 have almost no legitimate population in most estates, so a hunt there is nearly pure signal -- and the same near-zero-noise event classes are the cheapest possible basis for a permanent detection, which raises the standing question every hunt owes itself: if this hypothesis pays, why is it not a rule yet? A hunt that fires twice becomes a detection or it becomes waste. Hunting is how you learn WHICH detections to build with engineering effort, and running hunts permanently instead of promoting winners is paying lab costs forever for results you could manufacture at home.
 
 ## The null result is a product too
 
@@ -90,14 +72,14 @@ SecurityEvent
 | where EventID == 5145 and RelativeTargetName startswith "\\admin$"
 | summarize share_access=count() by SubjectUserName, IpAddress, bin(TimeGenerated, 1d)
 | summarize p50=percentile(share_access, 50), p95=percentile(share_access, 95),
-```
-        max=max(share_access) by SubjectUserName
-```
+  max=max(share_access) by SubjectUserName
 ```
 
 Store the output. Next month, the hunt is no longer "did anything bad happen" -- it is "which source deviates from its own recorded p95," which is a question with a numeric answer instead of a feeling. That shift, repeated across a dozen hypotheses, is what turns a hunt backlog into an anomaly-detection program with provenance: every threshold in it traces back to a measured distribution rather than a vendor default.
 
-Field note from an infrastructure estate: the DNS-to-young-domains hunt ran null three months in a row, which we recorded as clean; month four it fired on a legitimate SaaS migration that used a freshly registered vendor domain, and the review of that burst is what taught the SOC the vendor's new DNS pattern -- turning a hunt into tuning input for the proxy category allowlist. Hunting's product is not findings; it is calibrated knowledge of what normal looks like, which is the thing every real detection depends on and no vendor ships.
+## What the DNS hunt actually paid
+
+And the hunt from the opening? Its product was not an adversary. It was the discovery that the vendor's new domain pattern belonged on the proxy category allowlist -- tuning input no vendor would have shipped. Hunting's product is not findings; it is calibrated knowledge of what normal looks like, which is the thing every real detection depends on.
 
 ## Cadence and the hunt-to-detection pipeline
 
