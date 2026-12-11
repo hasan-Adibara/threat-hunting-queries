@@ -1,0 +1,41 @@
+# Threat hunting queries lab -- hypothesis backlog drill, ~20 minutes.
+# Offline: the validator and calibration math run entirely on fixtures or on
+# your own exported backlog entries and benign-rate samples. No SIEM access.
+#
+# SETUP:
+#   1. python v5-poc\threat-hunting-queries-poc.py --selftest
+#   2. Point it at your backlog: edit BACKLOG / BENIGN_RATES with real
+#      entries (id, name, prediction, source schema, threshold, query text)
+#      and the benign daily-event counts you already collected.
+#   3. Full loop with a local Elastic stack (optional, still lab-only):
+#        docker compose up -d    # single-node Elasticsearch + Kibana
+#        # load the sample weblog dataset in Kibana: Add sample data
+#        # export 20 days of daily counts for one event class and feed
+#        # them to BENIGN_RATES as your first real calibration
+#
+# DRILL (mirrors the README's hypothesis format):
+#   - take any backlog query your team already runs
+#   - write the prediction BEFORE looking at results, starting with "if "
+#   - name the source and its schema fields
+#   - run the validator: every FAIL is a hunt that cannot calibrate
+#   - collect one week of benign rates, then propose a threshold above p95
+#
+# WHAT THIS LAB TEACHES: a query without a prediction is a search, a
+# threshold without a measured noise floor is a guess, and both failures are
+# mechanically detectable before a single SIEM minute is spent.
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: hunt-lab-es
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+    ports:
+      - "9200:9200"
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.0
+    container_name: hunt-lab-kibana
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
