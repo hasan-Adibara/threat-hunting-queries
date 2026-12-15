@@ -154,3 +154,14 @@ On the two embedded fixtures it rejects one query-shaped entry and passes one ca
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
+
+## The senior layer
+
+### Where it breaks at scale
+A library of KQL/SPL queries is inventory; the senior surface is *hypothesis portfolio management* — knowing which hunts the estate's telemetry can actually support, ranked by prior adversary value, and retired honestly when a hypothesis exhausts its yield. At scale the deliverable is not queries; it is the decision record: what was hunted, on what data, with what result, and what that null result is worth.
+
+### The advanced variant
+Two disciplines past query-writing: calibration (establishing the false-positive baseline before the hunt so a "hit" means something — the calibrated-null dividend) and telemetry-gap hunting — running a hypothesis you know the estate cannot currently support, documenting exactly which log source is missing, and converting the null into a capability requirement with a named owner. The advanced hunter's most valuable artifact is often the hunt that proved a gap, not the one that found a threat.
+
+### The hand-off
+The signature-layer complement is `sigma-detection-rules`; the TTP provenance for hypotheses is `mitre-attack-mapping-lab`; the gap-to-requirement conversion pairs with `vulnerability-management-playbook`'s prioritization math.
