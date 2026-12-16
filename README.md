@@ -66,7 +66,7 @@ Not all hypotheses pay equally, and the yield ranking is environment-specific. T
 
 The WMI row deserves its reputation: event classes 19-21 have almost no legitimate population in most estates, so a hunt there is nearly pure signal -- and the same near-zero-noise event classes are the cheapest possible basis for a permanent detection, which raises the standing question every hunt owes itself: if this hypothesis pays, why is it not a rule yet? A hunt that fires twice becomes a detection or it becomes waste. Hunting is how you learn WHICH detections to build with engineering effort, and running hunts permanently instead of promoting winners is paying lab costs forever.
 
-## The operator decision path: forks that decide what the hunt returns
+## Where decisions happen: forks that decide what the hunt returns
 
 Fork one, choosing the window: thirty days, or seven? The tempting option is the long window -- more data, more chance of catching something. Wrong turn, twice: the long window multiplies query cost quadratically in some backends (stats over 30 days of 5145-class events on a large estate is a real infrastructure bill), and it buries the behavioral signal the hunt exists for, because a baseline computed over a month of mixed regimes is a number that describes nothing. The right window is the one that matches the hypothesis's cadence -- persistence-class behaviors need weeks; execution-class behaviors are visible in days; and the first run of any new hypothesis should be short precisely so the query's own cost and correctness get validated cheaply. Fork two, the result fork: the hunt returns ten thousand rows. The tempting option is to add filters until the number gets manageable. Wrong turn -- filtering toward a small result is how hunts become searches: the filters encode assumptions nobody tested, and the calibrated-null dividend dies because the population was never characterized. The right move is to flip the hunt into aggregation first: `stats count by` the dimensions the hypothesis cares about, and let the distribution -- not the rows -- be the output. A distribution of 10,000 events across 40 sources is instantly interpretable; 10,000 rows are not. Fork three, the finding fork: the hunt finds something that looks hostile. The tempting option is to escalate immediately as an incident. Wrong turn: the hunt's own records are what let you triage -- the baseline says whether this source has always done this, the precondition says whether the coverage claim holds. The professional sequence is: check the baseline, check the precondition, then decide -- and most first finds, like the opening story, turn out to be the estate teaching you its own normal.
 
@@ -99,15 +99,15 @@ Every stage of the hunt has a lying mode, and each wrong interpretation costs a 
 
 The standing rule I hand teams leaving their first hunting workshop: write the prediction before the query, run the precondition before the prediction, and record the baseline after the null -- miss any of the three and you browsed.
 
-## The Dialectic
+## The honest counterargument
 
 Objection one: "EDR ships anomaly detection -- hunting is redundant." The vendor model is trained on every estate except yours; its baselines are population priors, not measurements, and the behaviors that matter locally are exactly the ones priors smooth over. Hunting writes the estate's own priors, and the EDR is better with them. Objection two: "No staff -- twenty analyst-hours a month is a fantasy." The hours compete with triage, and triage on an uncalibrated estate costs more: a Kerberoasting alert with no baseline costs a day of "is 400 TGS requests normal?"; with a recorded p95 it costs ten minutes. The backlog is prepaid triage. Objection three, from the engineers: "Hypotheses rot -- ATT&CK coverage shifts, formats drift." Some do: the backlog is reviewed quarterly, dead hypotheses archived with their baselines, and the archived baseline still documents what the estate looked like when the technique mattered. What rot cannot touch is the precondition gate -- telemetry coverage auditing pays regardless of which hypothesis rides on it.
 
-## The End-to-End Trace
+## One complete pass
 
 One hunt run end to end, the honest version. Minute zero: hypothesis H-047, Kerberoast volume, prediction written before any query -- "under 50 TGS-RC4 requests per hour from admin workstations; a 10x spike from one principal is the technique." Minute five: the precondition gate -- 4769 collection verified on all DCs, RC4 still enabled (documented legacy), coverage 98 percent. Minute ten: aggregation pass over seven days, `stats by` principal and hour. Minute fifteen: the distribution lands -- p50 of 3, p95 of 41, one outlier: a backup service account pulling 6,000 TGS requests nightly -- a 2019-built job no security review ever saw. Minute forty: the account is legitimate, but its 2019-era SPN set includes three accounts with domain-admin membership that no longer need it -- the hunt found no adversary and two standing misconfigurations in one hour. Minute fifty: baseline recorded, disposition written, SPN cleanup filed. The hunt's product: a verified null, a calibration, and a finding the scanner tier never surfaces -- and the next Kerberoasting alert in that estate is triaged against a number instead of a shrug.
 
-## The Actor-Tier Analysis
+## Who does this, at what level
 
 What each tier looks like through hunt telemetry.
 
@@ -120,11 +120,11 @@ What each tier looks like through hunt telemetry.
 
 The organized tier does not fight the thresholds -- it lives under them, which is why percentile-band baselines beat alert counts. The red-team row is the one teams forget to wire: hunts that run during purple-team windows produce free calibrations; hunts that run blind during a pentest produce incident tickets with a shrug.
 
-## The Detection Rule
+## A detection that would work
 
 The graduation path deserves its own rule; most hunt programs never operationalize it. Condition: a hypothesis that has fired on validated signal at least once AND has a measured noise floor with p95 under the threshold AND query cost that fits scheduled execution. On graduation: the query ships as a scheduled detection with a named owner, the percentiles become threshold inputs, and the hypothesis leaves the backlog. Threshold tuning uses the recorded distribution, not instinct -- p95 plus headroom for the alert floor, p99 for the page floor. Pairs with the precondition gate inverted: once graduated, the detection monitors its own source coverage, and a drop below 95 percent degrades the alert rather than silently blinding it. Known false positives post-graduation: the benign cluster that shaped the calibration (the backup job, the SCCM service) -- allowlist it in the detection with an owner, because an unowned allowlist entry is drift waiting to happen. And the rule carries an expiry: detections whose technique loses relevance get retired on review, because a detection library nobody prunes becomes its own noise floor.
 
-## Hunt-Next
+## Hunt leads
 
 Where hunting goes next, in yield order. First: identity-provider telemetry -- token issuance anomalies, impossible-travel within the IdP logs, and service-principal credential additions; on-prem baselines are maturing while cloud-identity baselines barely exist. Second: agentic AI workload telemetry -- service identities invoked by automation, LLM API keys from server subnets, and what normal looks like for a workload that reasons; only the calibration asset will price it. Third: hunts against the backup and recovery plane -- backup tooling credentials are the tier every intrusion actor wants. Fourth: cross-language hunts in one hypothesis repo -- the same prediction in KQL, SPL, and ES|QL with per-language precondition gates. Fifth: baselining the hunts themselves -- hypothesis age, graduation rate, null-with-coverage ratio -- because a backlog without baselines is just an inventory. The techniques keep mutating; the calibration discipline does not.
 
